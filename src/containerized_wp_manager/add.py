@@ -88,7 +88,7 @@ def configure_wordpress(site_id: str, mariadb_password: str, prefix: str|None) -
 
         output.write(original_file)
 
-def start_container(id:str, docker_client: docker.DockerClient) -> None:
+def start_container(id: str, docker_client: docker.DockerClient) -> None:
     container = docker_client.containers.run(
         image='cwpm-php-fpm:latest',
         detach=True,

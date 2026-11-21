@@ -9,7 +9,7 @@ from containerized_wp_manager.cleanup import perform_cleanup
 from containerized_wp_manager.install import install_environment
 from containerized_wp_manager.list import list_instances
 from containerized_wp_manager.renew import renew_certs
-from containerized_wp_manager.update import update_containers
+from containerized_wp_manager.update import MaintenanceUpdate
 
 
 @click.group()
@@ -79,7 +79,8 @@ def maintenance() -> None:
 @click.argument('domain', default='all', help='Domain to update, if not set or set to `all`, it will update all domains plus additional services (Nginx and MariaDB, mainly).')
 def update(domain: str) -> None:
     """Updates all images based on the configured tags."""
-    update_containers(domain if domain != 'all' else None)
+    maintenance_update = MaintenanceUpdate()
+    maintenance_update.update(domain if 'all' != domain else None)
 
 @maintenance.command('cleanup')
 def cleanup() -> None:
