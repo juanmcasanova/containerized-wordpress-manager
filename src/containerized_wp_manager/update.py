@@ -115,7 +115,7 @@ class MaintenanceUpdate:
 
         self.update_task_status(service_id, UpdateStatus.SKIPPED)
 
-    def update_site_container(self, id: str, callback: Callable[[docker.DockerClient], None]) -> None:
+    def update_site_container(self, id: str) -> None:
         """
         Updates a service container if necessary and returns a flag indicating wether the update was performed or not.
 
@@ -123,8 +123,6 @@ class MaintenanceUpdate:
         ----------
         id: str
             ID of the instance to update.
-        callback: Callable
-            Method to call after removing the old container to update.
         """
         container = self.docker_client.containers.list(filters={'name': f'cwpm-{id}'}, all=True)[0]
 
@@ -133,7 +131,7 @@ class MaintenanceUpdate:
         container.remove()
 
         # And recreate it (using the new image)
-        callback(id, self.docker_client)
+        start_container(id, self.docker_client)
 
     def update(self) -> None:
         """Updates the managed Docker containers."""
@@ -154,7 +152,7 @@ class MaintenanceUpdate:
         # Again, we cannot know if the image needed to be rebuilt, so we have to always update the containers
         for instance in self.instances:
             self.update_task_status(f'site-{instance['id']}', UpdateStatus.IN_PROGRESS)
-            self.update_site_container(instance['id'], start_container)
+            self.update_site_container(instance['id'])
             self.update_task_status(f'site-{instance['id']}', UpdateStatus.FINISHED)
 
         self.live.stop()
