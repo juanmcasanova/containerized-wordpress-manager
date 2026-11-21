@@ -52,6 +52,8 @@ class MaintenanceUpdate:
         for instance in self.instances:
             self.tasks[f'site-{instance['id']}'] = UpdateStatus.NOT_STARTED
 
+        self.live = Live(self.generate_progress_table(), refresh_per_second=7)
+
     def generate_progress_table(self) -> Table:
         """
         Generates the updated progress table based on the current status of all tasks.
@@ -80,14 +82,16 @@ class MaintenanceUpdate:
 
         return table
 
-    def update_service_container(self, live: Live, service_id: str, image: str, callback: Callable[[docker.DockerClient], None]) -> None:
+    def update_task_status(self, task: str, status: UpdateStatus) -> None:
+        self.tasks[task] = status
+        self.live.update(self.generate_progress_table())
+
+    def update_service_container(self, service_id: str, image: str, callback: Callable[[docker.DockerClient], None]) -> None:
         """
         Updates a service container if necessary and returns a flag indicating wether the update was performed or not.
 
         Parameters
         ----------
-        live: Live
-            Rich live display to based on the task status.
         service_id: str
             ID of the service to update.
         image: str
@@ -95,8 +99,7 @@ class MaintenanceUpdate:
         callback: Callable
             Method to call after removing the old container to update.
         """
-        self.tasks[service_id] = UpdateStatus.IN_PROGRESS
-        live.update(self.generate_progress_table())
+        self.update_task_status(service_id, UpdateStatus.IN_PROGRESS)
         container = self.docker_client.containers.list(filters={'name': f'cwpm-{service_id}'}, all=True)[0]
         image_data = self.docker_client.images.get_registry_data(image)
 
@@ -108,10 +111,9 @@ class MaintenanceUpdate:
             # And recreate it (pulling the new image)
             callback(self.docker_client)
 
-            self.tasks[service_id] = UpdateStatus.FINISHED
+            self.update_task_status(service_id, UpdateStatus.FINISHED)
 
-        self.tasks[service_id] = UpdateStatus.SKIPPED
-        live.update(self.generate_progress_table())
+        self.update_task_status(service_id, UpdateStatus.SKIPPED)
 
     def update_site_container(self, id: str, callback: Callable[[docker.DockerClient], None]) -> None:
         """
@@ -135,28 +137,26 @@ class MaintenanceUpdate:
 
     def update(self) -> None:
         """Updates the managed Docker containers."""
-        with Live(self.generate_progress_table(), refresh_per_second=7) as live:
-            # Update MariaDB and Nginx
-            self.update_service_container(live, 'nginx', f'nginx:{NGINX_TAG}', start_nginx_container)
-            self.update_service_container(live, 'mariadb', f'mariadb:{MARIADB_TAG}', start_mariadb_container)
-            # TODO: Should we execute mariadb-upgrade after updating the image?
+        self.live.start()
 
-            self.tasks['php-image'] = UpdateStatus.IN_PROGRESS
-            live.update(self.generate_progress_table())
-            live.stop()
-            # There seems to be no way of knowing which base image was used, so we always have to build
-            build_php_image()
-            live.start()
-            self.tasks['php-image'] = UpdateStatus.FINISHED
-            live.update(self.generate_progress_table())
+        # Update MariaDB and Nginx
+        self.update_service_container('nginx', f'nginx:{NGINX_TAG}', start_nginx_container)
+        self.update_service_container('mariadb', f'mariadb:{MARIADB_TAG}', start_mariadb_container)
+        # TODO: Should we execute mariadb-upgrade after updating the image?
 
-            # Again, we cannot know if the image needed to be rebuilt, so we have to always update the containers
-            for instance in self.instances:
-                self.tasks[f'site-{instance['id']}'] = UpdateStatus.IN_PROGRESS
-                live.update(self.generate_progress_table())
-                self.update_site_container(instance['id'], start_container)
-                self.tasks[f'site-{instance['id']}'] = UpdateStatus.FINISHED
-                live.update(self.generate_progress_table())
+        self.update_task_status('php-image', UpdateStatus.IN_PROGRESS)
+        # There seems to be no way of knowing which base image was used, so we always have to build
+        self.live.stop()
+        build_php_image()
+        self.live.start()
+        self.update_task_status('php-image', UpdateStatus.FINISHED)
 
+        # Again, we cannot know if the image needed to be rebuilt, so we have to always update the containers
+        for instance in self.instances:
+            self.update_task_status(f'site-{instance['id']}', UpdateStatus.IN_PROGRESS)
+            self.update_site_container(instance['id'], start_container)
+            self.update_task_status(f'site-{instance['id']}', UpdateStatus.FINISHED)
+
+        self.live.stop()
         console = Console()
         console.print('Everything was updated successfully!', style='green')
