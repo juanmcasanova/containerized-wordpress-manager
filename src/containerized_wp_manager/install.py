@@ -17,7 +17,7 @@ from containerized_wp_manager.check import check_environment
 
 MARIADB_TAG = '12.3'
 NGINX_TAG = '1.31'
-PHP_TAG = '8.5-fpm'
+PHP_TAG = '8.5-fpm-alpine'
 
 def install_environment() -> None:
     """Configures everything missing to ensure the environment is right."""
@@ -131,4 +131,4 @@ def build_php_image() -> None:
     """Builds the shared PHP image that will be used in every site."""
     # TODO: docker-py is not compatible with BuildKit: https://github.com/docker/docker-py/issues/2230
     #       https://github.com/aio-libs/aiodocker seems to be
-    subprocess.run(['docker', 'buildx', 'build', '-t', 'cwpm-php-fpm', f'{os.path.dirname(os.path.abspath(__file__))}/resources', '--no-cache', '--pull', '--build-arg', f'BASE_PHP={PHP_TAG}'], stdout=sys.stdout, stderr=sys.stderr, check=True)
+    subprocess.run(['docker', 'buildx', 'build', '-t', 'cwpm-php-fpm', f'{os.path.dirname(os.path.abspath(__file__))}/resources/php-image', '--no-cache', '--pull', '--build-arg', f'BASE_PHP={PHP_TAG}'], stdout=sys.stdout, stderr=sys.stderr, check=True)
