@@ -1,6 +1,7 @@
 import os
 
 import click
+import docker
 from rich.console import Console
 
 from containerized_wp_manager.add import add_instance
@@ -78,7 +79,7 @@ def maintenance() -> None:
 @maintenance.command('update')
 def update() -> None:
     """Updates all images based on the configured tags."""
-    maintenance_update = MaintenanceUpdate()
+    maintenance_update = MaintenanceUpdate(docker.from_env())
     maintenance_update.update()
 
 @maintenance.command('cleanup')

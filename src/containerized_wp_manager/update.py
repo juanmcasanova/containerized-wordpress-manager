@@ -2,7 +2,6 @@ from collections.abc import Callable
 from enum import Enum
 from typing import ClassVar
 
-import docker
 from docker.client import DockerClient
 from rich import box
 from rich.console import Console
@@ -35,9 +34,8 @@ class MaintenanceUpdate:
         'php-image': 'PHP-FPM image'
     }
 
-    docker_client: DockerClient = docker.from_env()
-
-    def __init__(self):
+    def __init__(self, docker_client: DockerClient):
+        self.docker_client = docker_client
         self.progress_table = None
 
         # Per-container status
@@ -86,7 +84,7 @@ class MaintenanceUpdate:
         self.tasks[task] = status
         self.live.update(self.generate_progress_table())
 
-    def update_service_container(self, service_id: str, image: str, callback: Callable[[docker.DockerClient], None]) -> None:
+    def update_service_container(self, service_id: str, image: str, callback: Callable[[DockerClient], None]) -> None:
         """
         Updates a service container if necessary and returns a flag indicating wether the update was performed or not.
 
