@@ -71,43 +71,34 @@ class MaintenanceUpdate:
         # And recreate it (using the new image)
         callback(id, self.docker_client)
 
-    def update(self, domain: str|None) -> None:
+    def update(self) -> None:
         """Updates the managed Docker containers."""
         with Progress() as progress:
-            # Update MariaDB and Nginx Only when there is no specific domain passed
-            if domain is None:
-                nginx_task = progress.add_task('Updating Nginx container...', total=100)
-                self.update_service_container('cwpm-nginx', f'nginx:{NGINX_TAG}', start_nginx_container)
-                progress.update(nginx_task, advance=100)
+            # Update MariaDB and Nginx
+            nginx_task = progress.add_task('Updating Nginx container...', total=100)
+            self.update_service_container('cwpm-nginx', f'nginx:{NGINX_TAG}', start_nginx_container)
+            progress.update(nginx_task, advance=100)
 
-                mariadb_task = progress.add_task('Updating MariaDB container...', total=100)
-                self.update_service_container('cwpm-mariadb', f'mariadb:{MARIADB_TAG}', start_mariadb_container)
-                # TODO: Should we execute mariadb-upgrade after updating the image?
-                progress.update(mariadb_task, advance=100)
+            mariadb_task = progress.add_task('Updating MariaDB container...', total=100)
+            self.update_service_container('cwpm-mariadb', f'mariadb:{MARIADB_TAG}', start_mariadb_container)
+            # TODO: Should we execute mariadb-upgrade after updating the image?
+            progress.update(mariadb_task, advance=100)
 
         console = Console()
         console.print('Starting the PHP image build...')
         # There seems to be no way of knowing which base image was used, so we always have to build
         build_php_image()
 
-        # Again, we cannot know if the image needed to be rebuilt, so we have to always update the containers
-        if domain is None:
-            # Recreate all sites with the new image
-            instances = instance_list()
-            with Progress() as progress:
-                sites_task = progress.add_task('Updating sites...', total=sum(1 for x in instances if not x['alias'] and not x['external']))
-                for instance in instances:
-                    # Ignore aliases or external sites as those cannot be autoupdated (aliases don't really have a container, external sites are unknown)
-                    if instance['alias'] or instance['external']:
-                        continue
+        # Recreate all sites with the new image
+        instances = instance_list()
+        with Progress() as progress:
+            sites_task = progress.add_task('Updating sites...', total=sum(1 for x in instances if not x['alias'] and not x['external']))
+            for instance in instances:
+                # Ignore aliases or external sites as those cannot be autoupdated (aliases don't really have a container, external sites are unknown)
+                if instance['alias'] or instance['external']:
+                    continue
 
-                    self.update_site_container(instance['id'], start_container)
-                    progress.update(sites_task, advance=1)
-        else:
-            with Progress() as progress:
-                sites_task = progress.add_task('Updating site...', total=100)
-
-                self.update_site_container(domain, start_container)
-                progress.update(sites_task, advance=100)
+                self.update_site_container(instance['id'], start_container)
+                progress.update(sites_task, advance=1)
 
         console.print('Everything was updated successfully!', style='green')

@@ -76,11 +76,10 @@ def maintenance() -> None:
     """Performs various maintenance-related tasks."""
 
 @maintenance.command('update')
-@click.argument('domain', default='all', help='Domain to update, if not set or set to `all`, it will update all domains plus additional services (Nginx and MariaDB, mainly).')
-def update(domain: str) -> None:
+def update() -> None:
     """Updates all images based on the configured tags."""
     maintenance_update = MaintenanceUpdate()
-    maintenance_update.update(domain if 'all' != domain else None)
+    maintenance_update.update()
 
 @maintenance.command('cleanup')
 def cleanup() -> None:
