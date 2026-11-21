@@ -14,7 +14,7 @@ from rich.console import Console
 from rich.progress import Progress, TaskID
 from slugify import slugify
 
-from containerized_wp_manager.install import MARIADB_TAG
+from containerized_wp_manager.install import InstallEnvironment
 
 
 def configure_mariadb(site_id: str, docker_client: docker.DockerClient, database_dump: str|None, progress: Progress, task: TaskID) -> str:
@@ -51,7 +51,7 @@ def configure_mariadb(site_id: str, docker_client: docker.DockerClient, database
         if database_dump:
             # Using Python is troublesome, use the MariaDB client and forget about it
             docker_client.containers.run(
-                image=f'mariadb:{MARIADB_TAG}',
+                image=f'mariadb:{InstallEnvironment.MARIADB_TAG}',
                 auto_remove=True,
                 name='cwpm-mariadb-import',
                 volumes=[f'{database_dump}:/tmp/dump.sql:ro'],

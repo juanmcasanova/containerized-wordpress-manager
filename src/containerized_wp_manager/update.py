@@ -11,14 +11,14 @@ from rich.table import Table
 from rich.text import Text
 
 from containerized_wp_manager.add import start_container
-from containerized_wp_manager.install import (
+from containerized_wp_manager.list import instance_list
+from containerized_wp_manager.util.service_containers import (
     MARIADB_TAG,
     NGINX_TAG,
     build_php_image,
     start_mariadb_container,
     start_nginx_container,
 )
-from containerized_wp_manager.list import instance_list
 
 
 class UpdateStatus(Enum):

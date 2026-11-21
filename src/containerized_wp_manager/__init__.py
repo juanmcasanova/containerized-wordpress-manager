@@ -7,7 +7,7 @@ from rich.console import Console
 from containerized_wp_manager.add import add_instance
 from containerized_wp_manager.check import check_and_print
 from containerized_wp_manager.cleanup import perform_cleanup
-from containerized_wp_manager.install import install_environment
+from containerized_wp_manager.install import InstallEnvironment
 from containerized_wp_manager.list import list_instances
 from containerized_wp_manager.renew import renew_certs
 from containerized_wp_manager.update import MaintenanceUpdate
@@ -31,7 +31,8 @@ def install() -> None:
     """
     Configures everything missing to ensure the environment is right.
     """
-    install_environment()
+    install = InstallEnvironment()
+    install.install_environment()
 
 @main.command('list')
 def list_command() -> None:
