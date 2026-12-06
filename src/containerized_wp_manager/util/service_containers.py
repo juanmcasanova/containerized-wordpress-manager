@@ -4,7 +4,7 @@ import shutil
 import string
 import subprocess
 import sys
-from time import sleep
+from time import sleep, time
 
 import docker
 import pymysql
@@ -13,6 +13,9 @@ import yaml
 MARIADB_TAG: str = '12.3'
 NGINX_TAG: str = '1.31'
 PHP_TAG: str = '8.5-fpm-alpine'
+
+class ContainerTimeoutException(Exception):
+    """Exception raised when a container takes too long to become healthy."""
 
 def start_nginx_container(docker_client: docker.DockerClient) -> None:
     """Starts the Nginx container and copies the default configuration needed for it to the right place."""
@@ -44,6 +47,14 @@ def start_mariadb_container(docker_client: docker.DockerClient) -> None:
                 and any(c.isdigit() for c in root_password)
                 and any(c in '|+-.,;:?=)(=%&$~·#@' for c in root_password)):
             break
+    cwpm_password = None
+    while True:
+        cwpm_password = ''.join(secrets.choice(alphabet) for _ in range(14))
+        if (any(c.islower() for c in cwpm_password)
+                and any(c.isupper() for c in cwpm_password)
+                and any(c.isdigit() for c in cwpm_password)
+                and any(c in '|+-.,;:?=)(=%&$~·#@' for c in cwpm_password)):
+            break
 
     docker_client.images.pull(f'mariadb:{MARIADB_TAG}')
     container = docker_client.containers.run(
@@ -54,39 +65,38 @@ def start_mariadb_container(docker_client: docker.DockerClient) -> None:
         ports={'3306/tcp': 3306},
         restart_policy={"Name": 'always'},
         network='cwpm-services',
-        environment={'MARIADB_ROOT_PASSWORD': root_password},
+        environment={
+            'MARIADB_ROOT_PASSWORD': root_password,
+            'MARIADB_USER': 'cwpm',
+            'MARIADB_PASSWORD': cwpm_password
+        },
         healthcheck={
             # This is the configuration recommended by MariaDB:
             # https://mariadb.com/docs/server/server-management/automated-mariadb-deployment-and-administration/docker-and-mariadb/using-healthcheck-sh
             'test': ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized'],
-            'start_period': 10000000,
-            'interval': 10000000,
-            'timeout': 5000000,
+            'start_period': 10000000000,
+            'interval': 10000000000,
+            'timeout': 5000000000,
             'retries': 3
         }
     )
 
-    print(container.health)
-    # TODO: Set a healthcheck for the container and wait until ready instead of a fixed amount of time
-    sleep(15)
-    print(container.health)
+    health = ''
+    start_time = time()
+    while health != 'healthy':
+        sleep(1)
+        health = docker_client.containers.get(container.id or '').health
+        # The timeout is mainly here to ensure we don't wait forever
+        if time() - start_time >= 120:
+            raise ContainerTimeoutException('Timeout reached while waiting for the MariaDB container!')
 
-    cwpm_password = None
-    while True:
-        cwpm_password = ''.join(secrets.choice(alphabet) for _ in range(14))
-        if (any(c.islower() for c in cwpm_password)
-                and any(c.isupper() for c in cwpm_password)
-                and any(c.isdigit() for c in cwpm_password)
-                and any(c in '|+-.,;:?=)(=%&$~·#@' for c in cwpm_password)):
-            break
-
+    # Grant all privileges to the CWPM user so we can create new users, new databases, etc
     with pymysql.connect(user='root', password=root_password, host='127.0.0.1', port=3306) as connection, connection.cursor() as cursor:
-        cursor.execute(f'CREATE USER `cwpm`@`%` IDENTIFIED BY \'{cwpm_password}\'')
         cursor.execute('GRANT ALL PRIVILEGES ON *.* TO `cwpm`@`%` WITH GRANT OPTION')
 
     # Save the user password so it can actually be used
     with open('/opt/containerized-wp-manager/cwpm.yaml', 'w') as config:
-        yaml.dump({'database': {'username': 'cwpm', 'password': cwpm_password}}, config)
+        yaml.dump({'database': {'username': 'cwpm', 'password': cwpm_password, 'root_password': root_password}}, config)
 
 def build_php_image() -> None:
     """Builds the shared PHP image that will be used in every site."""
