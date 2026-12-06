@@ -31,7 +31,7 @@ def install() -> None:
     """
     Configures everything missing to ensure the environment is right.
     """
-    install = InstallEnvironment()
+    install = InstallEnvironment(docker.from_env())
     install.install_environment()
 
 @main.command('list')
