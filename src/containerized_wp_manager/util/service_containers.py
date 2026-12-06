@@ -46,7 +46,7 @@ def start_mariadb_container(docker_client: docker.DockerClient) -> None:
             break
 
     docker_client.images.pull(f'mariadb:{MARIADB_TAG}')
-    docker_client.containers.run(
+    container = docker_client.containers.run(
         image=f'mariadb:{MARIADB_TAG}',
         detach=True,
         name='cwpm-mariadb',
@@ -54,13 +54,22 @@ def start_mariadb_container(docker_client: docker.DockerClient) -> None:
         ports={'3306/tcp': 3306},
         restart_policy={"Name": 'always'},
         network='cwpm-services',
-        # TODO: Obviously, change this!
-        # TODO: We should have a specific user for cwpm, never use root (and disable `root`@`%`)
-        environment={'MARIADB_ROOT_PASSWORD': root_password}
+        environment={'MARIADB_ROOT_PASSWORD': root_password},
+        healthcheck={
+            # This is the configuration recommended by MariaDB:
+            # https://mariadb.com/docs/server/server-management/automated-mariadb-deployment-and-administration/docker-and-mariadb/using-healthcheck-sh
+            'test': ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized'],
+            'start_period': 10000000,
+            'interval': 10000000,
+            'timeout': 5000000,
+            'retries': 3
+        }
     )
 
+    print(container.health)
     # TODO: Set a healthcheck for the container and wait until ready instead of a fixed amount of time
     sleep(15)
+    print(container.health)
 
     cwpm_password = None
     while True:
