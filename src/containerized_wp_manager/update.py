@@ -84,7 +84,7 @@ class MaintenanceUpdate:
         self.tasks[task] = status
         self.live.update(self.generate_progress_table())
 
-    def update_service_container(self, service_id: str, image: str, callback: Callable[[DockerClient], None]) -> None:
+    def update_service_container(self, service_id: str, image: str, callback: Callable[[DockerClient, bool], None]) -> None:
         """
         Updates a service container if necessary and returns a flag indicating wether the update was performed or not.
 
@@ -107,7 +107,7 @@ class MaintenanceUpdate:
             container.remove()
 
             # And recreate it (pulling the new image)
-            callback(self.docker_client)
+            callback(self.docker_client, False)
 
             self.update_task_status(service_id, UpdateStatus.FINISHED)
 

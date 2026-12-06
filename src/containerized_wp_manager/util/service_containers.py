@@ -17,7 +17,7 @@ PHP_TAG: str = '8.5-fpm-alpine'
 class ContainerTimeoutException(Exception):
     """Exception raised when a container takes too long to become healthy."""
 
-def start_nginx_container(docker_client: docker.DockerClient) -> None:
+def start_nginx_container(docker_client: docker.DockerClient, _: bool = True) -> None:
     """Starts the Nginx container and copies the default configuration needed for it to the right place."""
     shutil.copy2(f'{os.path.dirname(os.path.dirname(os.path.abspath(__file__)))}/resources/nginx-default.conf', '/opt/containerized-wp-manager/conf/000-default.conf')
     docker_client.images.pull(f'nginx:{NGINX_TAG}')
@@ -35,28 +35,37 @@ def start_nginx_container(docker_client: docker.DockerClient) -> None:
         network='cwpm-proxy'
     )
 
-def start_mariadb_container(docker_client: docker.DockerClient) -> None:
+def start_mariadb_container(docker_client: docker.DockerClient, first_config: bool = True) -> None:
     """Starts the MariaDB container."""
-    allowed_chars = '|+-.,;:?=)(=%&$~·#@'
-    alphabet = string.ascii_letters + string.digits + allowed_chars
-    root_password = None
-    while True:
-        root_password = ''.join(secrets.choice(alphabet) for _ in range(14))
-        if (any(c.islower() for c in root_password)
-                and any(c.isupper() for c in root_password)
-                and any(c.isdigit() for c in root_password)
-                and any(c in '|+-.,;:?=)(=%&$~·#@' for c in root_password)):
-            break
-    cwpm_password = None
-    while True:
-        cwpm_password = ''.join(secrets.choice(alphabet) for _ in range(14))
-        if (any(c.islower() for c in cwpm_password)
-                and any(c.isupper() for c in cwpm_password)
-                and any(c.isdigit() for c in cwpm_password)
-                and any(c in '|+-.,;:?=)(=%&$~·#@' for c in cwpm_password)):
-            break
-
     docker_client.images.pull(f'mariadb:{MARIADB_TAG}')
+
+    environment = {}
+    root_password = ''
+    cwpm_password = ''
+    if first_config:
+        allowed_chars = '|+-.,;:?=)(=%&$~·#@'
+        alphabet = string.ascii_letters + string.digits + allowed_chars
+        while True:
+            root_password = ''.join(secrets.choice(alphabet) for _ in range(14))
+            if (any(c.islower() for c in root_password)
+                    and any(c.isupper() for c in root_password)
+                    and any(c.isdigit() for c in root_password)
+                    and any(c in '|+-.,;:?=)(=%&$~·#@' for c in root_password)):
+                break
+        while True:
+            cwpm_password = ''.join(secrets.choice(alphabet) for _ in range(14))
+            if (any(c.islower() for c in cwpm_password)
+                    and any(c.isupper() for c in cwpm_password)
+                    and any(c.isdigit() for c in cwpm_password)
+                    and any(c in '|+-.,;:?=)(=%&$~·#@' for c in cwpm_password)):
+                break
+
+        environment = {
+            'MARIADB_ROOT_PASSWORD': root_password,
+            'MARIADB_USER': 'cwpm',
+            'MARIADB_PASSWORD': cwpm_password
+        }
+
     container = docker_client.containers.run(
         image=f'mariadb:{MARIADB_TAG}',
         detach=True,
@@ -65,11 +74,7 @@ def start_mariadb_container(docker_client: docker.DockerClient) -> None:
         ports={'3306/tcp': 3306},
         restart_policy={"Name": 'always'},
         network='cwpm-services',
-        environment={
-            'MARIADB_ROOT_PASSWORD': root_password,
-            'MARIADB_USER': 'cwpm',
-            'MARIADB_PASSWORD': cwpm_password
-        },
+        environment=environment,
         healthcheck={
             # This is the configuration recommended by MariaDB:
             # https://mariadb.com/docs/server/server-management/automated-mariadb-deployment-and-administration/docker-and-mariadb/using-healthcheck-sh
@@ -81,22 +86,23 @@ def start_mariadb_container(docker_client: docker.DockerClient) -> None:
         }
     )
 
-    health = ''
-    start_time = time()
-    while health != 'healthy':
-        sleep(1)
-        health = docker_client.containers.get(container.id or '').health
-        # The timeout is mainly here to ensure we don't wait forever
-        if time() - start_time >= 120:
-            raise ContainerTimeoutException('Timeout reached while waiting for the MariaDB container!')
+    if first_config:
+        health = ''
+        start_time = time()
+        while health != 'healthy':
+            sleep(1)
+            health = docker_client.containers.get(container.id or '').health
+            # The timeout is mainly here to ensure we don't wait forever
+            if time() - start_time >= 120:
+                raise ContainerTimeoutException('Timeout reached while waiting for the MariaDB container!')
 
-    # Grant all privileges to the CWPM user so we can create new users, new databases, etc
-    with pymysql.connect(user='root', password=root_password, host='127.0.0.1', port=3306) as connection, connection.cursor() as cursor:
-        cursor.execute('GRANT ALL PRIVILEGES ON *.* TO `cwpm`@`%` WITH GRANT OPTION')
+        # Grant all privileges to the CWPM user so we can create new users, new databases, etc
+        with pymysql.connect(user='root', password=root_password, host='127.0.0.1', port=3306) as connection, connection.cursor() as cursor:
+            cursor.execute('GRANT ALL PRIVILEGES ON *.* TO `cwpm`@`%` WITH GRANT OPTION')
 
-    # Save the user password so it can actually be used
-    with open('/opt/containerized-wp-manager/cwpm.yaml', 'w') as config:
-        yaml.dump({'database': {'username': 'cwpm', 'password': cwpm_password, 'root_password': root_password}}, config)
+        # Save the user password so it can actually be used
+        with open('/opt/containerized-wp-manager/cwpm.yaml', 'w') as config:
+            yaml.dump({'database': {'username': 'cwpm', 'password': cwpm_password, 'root_password': root_password}}, config)
 
 def build_php_image() -> None:
     """Builds the shared PHP image that will be used in every site."""
