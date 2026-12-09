@@ -9,6 +9,7 @@ from containerized_wp_manager.check import check_and_print
 from containerized_wp_manager.cleanup import perform_cleanup
 from containerized_wp_manager.install import InstallEnvironment
 from containerized_wp_manager.list import list_instances
+from containerized_wp_manager.remove import RemoveInstance
 from containerized_wp_manager.renew import renew_certs
 from containerized_wp_manager.update import MaintenanceUpdate
 
@@ -40,6 +41,15 @@ def list_command() -> None:
     Lists all currently available instances.
     """
     list_instances()
+
+@main.command('remove')
+@click.argument('domain', help='Domain of the instance to remove')
+def remove(domain: str) -> None:
+    """
+    Removes a configured instance cleaning everything up.
+    """
+    remove = RemoveInstance(docker.from_env())
+    remove.remove(domain)
 
 @main.command('add')
 @click.argument('domain', help='Domain where the new instance will be served at')

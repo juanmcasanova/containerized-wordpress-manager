@@ -6,20 +6,42 @@ from rich.table import Table
 from rich.text import Text
 
 
+class InstanceNotFound(Exception):
+    """Exception raised when there is no instance for the supplied ID"""
+
+def get_instance_data(instance: str) -> dict[str, str]:
+    """
+    Gets the data for a specific site based on its ID.
+
+    Parameters
+    ----------
+    instance: str
+        Instance ID
+
+    Returns
+    -------
+    dict[str, str]
+        Dictionary with the instance's info
+    """
+    if os.path.isfile(f'/opt/containerized-wp-manager/sites/{instance}/.cwpm-config.yaml'):
+        with open(f'/opt/containerized-wp-manager/sites/{instance}/.cwpm-config.yaml', 'r') as config_file:
+            # TODO: We should unserialize into a class
+            config = yaml.load(config_file, Loader=yaml.Loader)
+            return {'id': instance, 'external': False, 'alias': False, 'config': config}
+    elif os.path.isfile(f'/opt/containerized-wp-manager/sites/{instance}/.cwpm-alias.yaml'):
+        with open(f'/opt/containerized-wp-manager/sites/{instance}/.cwpm-alias.yaml', 'r') as config_file:
+            config = yaml.load(config_file, Loader=yaml.Loader)
+            return {'id': instance, 'external': False, 'alias': True, 'config': config}
+    elif os.path.isdir(f'/opt/containerized-wp-manager/sites/{instance}'):
+        # This means we have nothing to do with this site, list it as an external site
+        return {'id': instance, 'external': True, 'alias': False, 'config': None}
+    else:
+        raise InstanceNotFound(f'Cannot find instance with ID "{instance}"!')
+
 def instance_list() -> list[dict[str, str]]:
     instances = []
     for instance in os.listdir('/opt/containerized-wp-manager/sites'):
-        if os.path.isfile(f'/opt/containerized-wp-manager/sites/{instance}/.cwpm-config.yaml'):
-            with open(f'/opt/containerized-wp-manager/sites/{instance}/.cwpm-config.yaml', 'r') as config_file:
-                config = yaml.load(config_file, Loader=yaml.Loader)
-                instances.append({'id': instance, 'external': False, 'alias': False, 'config': config})
-        elif os.path.isfile(f'/opt/containerized-wp-manager/sites/{instance}/.cwpm-alias.yaml'):
-            with open(f'/opt/containerized-wp-manager/sites/{instance}/.cwpm-alias.yaml', 'r') as config_file:
-                config = yaml.load(config_file, Loader=yaml.Loader)
-                instances.append({'id': instance, 'external': False, 'alias': True, 'config': config})
-        else:
-            # This means we have nothing to do with this site, list it as an external site
-            instances.append({'id': instance, 'external': True, 'alias': False})
+        instances.append(get_instance_data(instance))
 
     return instances
 
