@@ -65,7 +65,8 @@ class RemoveInstance:
                         f'/opt/containerized-wp-manager/certbot/log/{slugify(alias, separator='_')}:/var/log/letsencrypt:rw',
                     ],
                     command=f'delete --cert-name {alias}',
-                    detach=True
+                    detach=False,
+                    remove=True
                 )
 
         shutil.rmtree(f'/opt/containerized-wp-manager/sites/{instance['id']}')
