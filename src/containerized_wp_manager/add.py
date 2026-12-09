@@ -103,7 +103,7 @@ def start_container(id: str, docker_client: docker.DockerClient) -> None:
 def add_instance(domain: str, aliases: list[str], skip_ssl: bool, prefix: str|None = None, zip_path: str|None = None, database_dump: str|None = None) -> None:
     """Adds everything needed for a new WordPress instance."""
     # TODO: Check (and fail) if the instance already exists
-    os.makedirs('/opt/containerized-wp-manager/tmp/site')
+    os.makedirs('/opt/containerized-wp-manager/tmp/cwpm/site')
 
     id = slugify(domain, separator='_')
     console = Console()
@@ -112,30 +112,30 @@ def add_instance(domain: str, aliases: list[str], skip_ssl: bool, prefix: str|No
         try:
             filename = zip_path
             if not filename:
-                filename = '/opt/containerized-wp-manager/tmp/wp-latest.zip'
+                filename = '/opt/containerized-wp-manager/tmp/cwpm/wp-latest.zip'
                 download_task = progress.add_task("Downloading WordPress...", total=100)
                 urlretrieve('https://wordpress.org/latest.zip', filename)
                 progress.update(download_task, advance=100)
 
             extraction_task = progress.add_task("Extracting WordPress...", total=100)
             with zipfile.ZipFile(filename, 'r') as zf:
-                zf.extractall('/opt/containerized-wp-manager/tmp/site')
+                zf.extractall('/opt/containerized-wp-manager/tmp/cwpm/site')
             progress.update(extraction_task, advance=100)
 
             # If there is a wp-config.php in the root of the folder, it should mean the whole WordPress is there
-            if os.path.isfile('/opt/containerized-wp-manager/tmp/site/wp-config.php'):
-                shutil.move('/opt/containerized-wp-manager/tmp/site', f'/opt/containerized-wp-manager/sites/{id}')
+            if os.path.isfile('/opt/containerized-wp-manager/tmp/cwpm/site/wp-config.php'):
+                shutil.move('/opt/containerized-wp-manager/tmp/cwpm/site', f'/opt/containerized-wp-manager/sites/{id}')
             else:
-                extracted_files = os.listdir('/opt/containerized-wp-manager/tmp/site')
+                extracted_files = os.listdir('/opt/containerized-wp-manager/tmp/cwpm/site')
                 # Only move if there is only one element extracted, it is a directory and contains a wp-config.php (or wp-config-sample.php) file
-                if 1 == len(extracted_files) and os.path.isdir(f'/opt/containerized-wp-manager/tmp/site/{extracted_files[0]}') and (os.path.isfile(f'/tmp/cwpm/site/{extracted_files[0]}/wp-config.php') or os.path.isfile(f'/tmp/cwpm/site/{extracted_files[0]}/wp-config-sample.php')):
-                    shutil.move(f'/opt/containerized-wp-manager/tmp/site/{extracted_files[0]}', f'/opt/containerized-wp-manager/sites/{id}')
+                if 1 == len(extracted_files) and os.path.isdir(f'/opt/containerized-wp-manager/tmp/cwpm/site/{extracted_files[0]}') and (os.path.isfile(f'/tmp/cwpm/site/{extracted_files[0]}/wp-config.php') or os.path.isfile(f'/tmp/cwpm/site/{extracted_files[0]}/wp-config-sample.php')):
+                    shutil.move(f'/opt/containerized-wp-manager/tmp/cwpm/site/{extracted_files[0]}', f'/opt/containerized-wp-manager/sites/{id}')
                 else:
                     progress.stop()
                     console.print('Cannot detect the ZIP structure! It must have either directly the files o a directory containing all the files.', style='red')
                     click.get_current_context().exit(1)
         finally:
-            shutil.rmtree('/opt/containerized-wp-manager/tmp')
+            shutil.rmtree('/opt/containerized-wp-manager/tmp/cwpm')
 
         with open(f'/opt/containerized-wp-manager/sites/{id}/.cwpm-config.yaml', 'w') as alias_config:
             alias_config.writelines(yaml.dump({'domain': domain, 'http-only': skip_ssl, 'aliases': aliases}))
