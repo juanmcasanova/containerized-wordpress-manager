@@ -89,6 +89,7 @@ class InstallEnvironment:
         self.update_task_status('directories', UpdateStatus.IN_PROGRESS)
         try:
             os.makedirs('/opt/containerized-wp-manager', exist_ok=True)
+            os.makedirs('/opt/containerized-wp-manager/tmp', exist_ok=True)
             os.makedirs('/opt/containerized-wp-manager/sites', exist_ok=True)
             os.makedirs('/opt/containerized-wp-manager/conf', exist_ok=True)
             os.makedirs('/opt/containerized-wp-manager/certbot', exist_ok=True)
