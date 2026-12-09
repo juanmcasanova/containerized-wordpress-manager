@@ -128,7 +128,7 @@ def add_instance(domain: str, aliases: list[str], skip_ssl: bool, prefix: str|No
             else:
                 extracted_files = os.listdir('/opt/containerized-wp-manager/tmp/cwpm/site')
                 # Only move if there is only one element extracted, it is a directory and contains a wp-config.php (or wp-config-sample.php) file
-                if 1 == len(extracted_files) and os.path.isdir(f'/opt/containerized-wp-manager/tmp/cwpm/site/{extracted_files[0]}') and (os.path.isfile(f'/tmp/cwpm/site/{extracted_files[0]}/wp-config.php') or os.path.isfile(f'/tmp/cwpm/site/{extracted_files[0]}/wp-config-sample.php')):
+                if 1 == len(extracted_files) and os.path.isdir(f'/opt/containerized-wp-manager/tmp/cwpm/site/{extracted_files[0]}') and (os.path.isfile(f'/opt/containerized-wp-manager/tmp/cwpm/site/{extracted_files[0]}/wp-config.php') or os.path.isfile(f'/opt/containerized-wp-manager/tmp/cwpm/site/{extracted_files[0]}/wp-config-sample.php')):
                     shutil.move(f'/opt/containerized-wp-manager/tmp/cwpm/site/{extracted_files[0]}', f'/opt/containerized-wp-manager/sites/{id}')
                 else:
                     progress.stop()
