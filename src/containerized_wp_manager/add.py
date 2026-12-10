@@ -7,6 +7,7 @@ import zipfile
 from urllib.request import urlretrieve
 
 import click
+from containerized_wp_manager.util.service_containers import MARIADB_TAG
 import docker
 import pymysql
 import yaml
@@ -51,7 +52,7 @@ def configure_mariadb(site_id: str, docker_client: docker.DockerClient, database
         if database_dump:
             # Using Python is troublesome, use the MariaDB client and forget about it
             docker_client.containers.run(
-                image=f'mariadb:{InstallEnvironment.MARIADB_TAG}',
+                image=f'mariadb:{MARIADB_TAG}',
                 auto_remove=True,
                 name='cwpm-mariadb-import',
                 volumes=[f'{database_dump}:/tmp/dump.sql:ro'],
